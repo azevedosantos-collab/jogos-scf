@@ -32,7 +32,7 @@
 </head>
 <body>
 <div class="wrap">
-<header class="top"><h1>🎮 Jogos SCF — página de testes</h1><p>Protótipos do Bafo e do Penálti, para testar no navegador. Nada disto está ainda na app da caderneta.</p></header>
+<header class="top" style="display:flex;gap:12px;align-items:center"><img src="emblema-scf.jpg" alt="Emblema do SC Fermentelos" style="width:62px;height:62px;border-radius:10px;background:#fff;padding:3px;flex:0 0 auto"><div><h1>🎮 Jogos SCF — página de testes</h1><p>Protótipos do Bafo e do Penálti, para testar no navegador. Nada disto está ainda na app da caderneta.</p></div></header>
 <div class="tabs">
   <button id="tabBafo" class="on">🖐️ Bafo</button>
   <button id="tabPen">⚽ Penálti</button>
@@ -66,7 +66,7 @@
 <!-- ============ PENÁLTI ============ -->
 <section id="secPen" style="display:none">
   <div class="card">
-    <p style="margin:0 0 10px;font-size:13.5px;color:#415441">Desempate por penáltis: 5 para cada lado. <strong>Desliza o dedo sobre a bola</strong> para rematar — direção e força do gesto mandam. A defender, desliza para onde te queres atirar.</p>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><img src="emblema-scf.jpg" alt="Emblema do SC Fermentelos" style="width:44px;height:44px;object-fit:contain;flex:0 0 auto"><p style="margin:0;font-size:13.5px;color:#415441">Desempate por penáltis: 5 para cada lado. <strong>Desliza o dedo sobre a bola</strong> para rematar — direção e força do gesto mandam. A defender, desliza para onde te queres atirar.</p></div>
     <div class="score">
       <div><div class="nm">Tu</div><div class="big"><span id="sc1">0</span></div><div id="dots1" style="font-size:13px;letter-spacing:1px;min-height:18px"></div><div class="sm" id="sty1">estilo: 0 pts</div></div>
       <div><div class="nm">Computador</div><div class="big"><span id="sc2">0</span></div><div id="dots2" style="font-size:13px;letter-spacing:1px;min-height:18px"></div><div class="sm" id="sty2">estilo: 0 pts</div></div>
@@ -117,8 +117,8 @@ document.getElementById('tabPen').addEventListener('click',function(){ this.clas
     var p=document.getElementById('pile'); p.innerHTML="";
     for(var i=0;i<Math.min(pile.length,5);i++){
       var d=document.createElement('div');
-      d.style.cssText="position:absolute;left:"+(14+i*5)+"px;top:"+(16-i*4)+"px;width:104px;height:64px;border-radius:9px;background:#1d7a3a;border:2px solid #14532d;box-shadow:0 2px 6px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;letter-spacing:.5px";
-      d.textContent="SCF 🦁"; p.appendChild(d);
+      d.style.cssText="position:absolute;left:"+(14+i*5)+"px;top:"+(16-i*4)+"px;width:104px;height:64px;border-radius:9px;background:#fff;border:2px solid #14532d;box-shadow:0 2px 6px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;overflow:hidden";
+      d.innerHTML='<img src="emblema-scf.jpg" alt="SCF" style="width:52px;height:52px;object-fit:contain">'; p.appendChild(d);
     }
     if(!pile.length) p.innerHTML='<div style="text-align:center;color:#5b6b5b;padding-top:36px">monte vazio…</div>';
     document.getElementById('mCpu').className="modebtn"+(mode==="cpu"?" on":"");
