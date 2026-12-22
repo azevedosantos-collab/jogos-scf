@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jogos SCF — Protótipos (Bafo + Penálti)</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:#f2f5f2;color:#1c2b1c}
+  .wrap{max-width:560px;margin:0 auto;padding:14px}
+  header.top{background:#14532d;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+  header.top h1{margin:0;font-size:20px}
+  header.top p{margin:4px 0 0;font-size:13px;opacity:.92}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button{flex:1;padding:12px;border-radius:12px;border:1px solid #cfe0cf;background:#fff;font-weight:700;font-size:15px;cursor:pointer}
+  .tabs button.on{background:#1d7a3a;color:#fff;border-color:#1d7a3a}
+  .card{background:#fff;border:1px solid #dde7dd;border-radius:14px;padding:14px;margin-bottom:12px}
+  .score{display:flex;gap:8px;margin-bottom:10px}
+  .score>div{flex:1;text-align:center;padding:8px;border-radius:10px;background:#f4f8f4;border:1px solid #dde7dd}
+  .score .nm{font-size:12px;color:#5b6b5b}
+  .score .big{font-size:22px;font-weight:800}
+  .score .sm{font-size:11px;color:#5b6b5b}
+  .modebtn{flex:1;padding:9px;border-radius:10px;border:1px solid #cfe0cf;background:#fff;cursor:pointer;font-weight:600}
+  .modebtn.on{background:#1d7a3a;color:#fff}
+  .btn{width:100%;padding:15px;font-size:17px;font-weight:800;border:none;border-radius:13px;background:#1d7a3a;color:#fff;cursor:pointer}
+  .btn.sec{background:#eef4ee;color:#14532d;border:1px solid #cfe0cf;font-size:14px;padding:11px}
+  .msg{text-align:center;min-height:22px;margin:8px 0;font-size:15px}
+  .hint{font-size:11.5px;color:#5b6b5b;text-align:center}
+  canvas{width:100%;height:auto;display:block;border-radius:14px;border:1px solid #cfe0cf;touch-action:none}
+  .foot{font-size:11.5px;color:#5b6b5b;text-align:center;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><h1>🎮 Jogos SCF — página de testes</h1><p>Protótipos do Bafo e do Penálti, para testar no navegador. Nada disto está ainda na app da caderneta.</p></header>
+<div class="tabs">
+  <button id="tabBafo" class="on">🖐️ Bafo</button>
+  <button id="tabPen">⚽ Penálti</button>
+</div>
+
+<!-- ============ BAFO ============ -->
+<section id="secBafo">
+  <div class="card">
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button id="mCpu" class="modebtn on">🤖 Contra o computador</button>
+      <button id="m2p" class="modebtn">👥 2 jogadores</button>
+    </div>
+    <div class="score">
+      <div><div class="nm" id="n1">Tu</div><div class="big"><span id="w1">0</span> <span class="sm">cromos</span></div><div class="sm" id="t1">partidas: 0</div></div>
+      <div style="flex:0 0 84px"><div class="nm">Monte</div><div class="big" id="pileN">12</div><div class="sm">por virar</div></div>
+      <div><div class="nm" id="n2">Computador</div><div class="big"><span id="w2">0</span> <span class="sm">cromos</span></div><div class="sm" id="t2">partidas: 0</div></div>
+    </div>
+    <div id="pile" style="position:relative;height:104px;margin:0 auto 8px;width:150px"></div>
+    <div id="flips" style="min-height:26px;text-align:center;font-size:12.5px;margin-bottom:6px"></div>
+    <p class="msg" id="bmsg"></p>
+    <div style="font-size:11px;color:#5b6b5b;display:flex;justify-content:space-between"><span>fraco</span><span>bom</span><span style="font-weight:700">BAFO MÁXIMO 🔥</span></div>
+    <div style="height:16px;border-radius:8px;background:linear-gradient(90deg,#b8c4b8 0%,#7fb069 55%,#2e9e4f 80%,#e0a100 100%);position:relative;overflow:hidden;margin-bottom:12px">
+      <div id="pmark" style="position:absolute;top:0;bottom:0;width:5px;background:#111;left:0%"></div>
+    </div>
+    <button class="btn" id="bafo">🖐️ BAFO!</button>
+    <button class="btn sec" id="bagain" style="display:none;margin-top:8px">🔁 Jogar outra vez</button>
+    <p class="hint">A força oscila sozinha — o truque é bater no momento certo. Zona dourada = pancada de campeão. 😄</p>
+  </div>
+</section>
+
+<!-- ============ PENÁLTI ============ -->
+<section id="secPen" style="display:none">
+  <div class="card">
+    <p style="margin:0 0 10px;font-size:13.5px;color:#415441">Desempate por penáltis: 5 para cada lado. <strong>Desliza o dedo sobre a bola</strong> para rematar — direção e força do gesto mandam. A defender, desliza para onde te queres atirar.</p>
+    <div class="score">
+      <div><div class="nm">Tu</div><div class="big"><span id="sc1">0</span></div><div id="dots1" style="font-size:13px;letter-spacing:1px;min-height:18px"></div><div class="sm" id="sty1">estilo: 0 pts</div></div>
+      <div><div class="nm">Computador</div><div class="big"><span id="sc2">0</span></div><div id="dots2" style="font-size:13px;letter-spacing:1px;min-height:18px"></div><div class="sm" id="sty2">estilo: 0 pts</div></div>
+    </div>
+    <p class="hint" id="ptally" style="margin:0 0 6px"></p>
+    <p id="pturn" style="text-align:center;font-weight:700;margin:0 0 6px"></p>
+    <canvas id="cv" width="520" height="430"></canvas>
+    <p class="msg" id="pmsg"></p>
+    <button class="btn" id="pagain" style="display:none">🔁 Novo desempate</button>
+    <p class="hint">Remate: deslize rápido e curto = colocação · deslize forte para o canto = golo bonito… ou bola na bancada 😄 O redes aprende se repetires o canto.</p>
+  </div>
+</section>
+
+<p class="foot">Página de testes dos Jogos SCF · Sporting Clube de Fermentelos · Os resultados ficam só neste telemóvel.</p>
+</div>
+<script>
+document.getElementById('tabBafo').addEventListener('click',function(){ this.className="on"; document.getElementById('tabPen').className=""; document.getElementById('secBafo').style.display=""; document.getElementById('secPen').style.display="none"; });
+document.getElementById('tabPen').addEventListener('click',function(){ this.className="on"; document.getElementById('tabBafo').className=""; document.getElementById('secPen').style.display=""; document.getElementById('secBafo').style.display="none"; if(window.__penRender) window.__penRender(); });
+</script>
+<script>
+/* ================= BAFO ================= */
+(function(){
+  var CARDS=[[51,"Bernardo Moreira"],[52,"Bernardo Santos"],[53,"Diego Silva"],[54,"Dinis Almeida"],[55,"Francisco Almeida"],[56,"Gabriel Maia"],[57,"Lourenço Almeida"],[58,"Lourenço Antunes"],[59,"Telmo Cravid"],[60,"Vasco Barata"],[61,"Vicente Silva"],[62,"António Barata"],[63,"Duarte Lopes"],[64,"Pedro Maia"]];
+  var S={tallyTu:0,tallyOutro:0,mode:"cpu"};
+  try{ var raw=localStorage.getItem("bafoState"); if(raw) S=JSON.parse(raw); }catch(e){}
+  var mode=S.mode||"cpu";
+  var pile=[], won=[0,0], turn=0, power=0, dir=1, running=true, busy=false, last=0;
+  function save(){ S.mode=mode; try{ localStorage.setItem("bafoState", JSON.stringify(S)); }catch(e){} }
+  function names(){ return mode==="cpu" ? ["Tu","Computador"] : ["Jogador 1","Jogador 2"]; }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+  function newGame(){
+    pile=shuffle(CARDS.slice()).slice(0,12); won=[0,0]; turn=0; busy=false;
+    document.getElementById('bagain').style.display="none";
+    document.getElementById('bafo').style.display="";
+    document.getElementById('flips').innerHTML="";
+    setMsg("Monte com 12 cromos dos Petizes. "+names()[0]+", começas tu — bate com força! 🦁");
+    render();
+  }
+  function render(){
+    var nm=names();
+    document.getElementById('n1').textContent=nm[0];
+    document.getElementById('n2').textContent=nm[1];
+    document.getElementById('w1').textContent=won[0];
+    document.getElementById('w2').textContent=won[1];
+    document.getElementById('t1').textContent="partidas: "+(S.tallyTu||0);
+    document.getElementById('t2').textContent="partidas: "+(S.tallyOutro||0);
+    document.getElementById('pileN').textContent=pile.length;
+    var p=document.getElementById('pile'); p.innerHTML="";
+    for(var i=0;i<Math.min(pile.length,5);i++){
+      var d=document.createElement('div');
+      d.style.cssText="position:absolute;left:"+(14+i*5)+"px;top:"+(16-i*4)+"px;width:104px;height:64px;border-radius:9px;background:#1d7a3a;border:2px solid #14532d;box-shadow:0 2px 6px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;letter-spacing:.5px";
+      d.textContent="SCF 🦁"; p.appendChild(d);
+    }
+    if(!pile.length) p.innerHTML='<div style="text-align:center;color:#5b6b5b;padding-top:36px">monte vazio…</div>';
+    document.getElementById('mCpu').className="modebtn"+(mode==="cpu"?" on":"");
+    document.getElementById('m2p').className="modebtn"+(mode==="2p"?" on":"");
+    var b=document.getElementById('bafo');
+    b.textContent=(mode==="cpu" && turn===1) ? "🤖 O computador está a apontar…" : "🖐️ BAFO! — vez de "+nm[turn];
+    b.style.opacity=(mode==="cpu" && turn===1) ? .55 : 1;
+  }
+  function setMsg(t){ document.getElementById('bmsg').textContent=t; }
+  function loop(ts){
+    if(running){
+      if(last){ var dt=(ts-last)/16.7; power+=dir*dt*2.6; if(power>=100){power=100;dir=-1;} if(power<=0){power=0;dir=1;} }
+      document.getElementById('pmark').style.left="calc("+power.toFixed(1)+"% - 2px)";
+    }
+    last=ts; requestAnimationFrame(loop);
+  }
+  function hit(){
+    if(busy || !pile.length) return;
+    if(mode==="cpu" && turn===1) return;
+    busy=true; running=false; doHit(power);
+  }
+  function cpuHit(){ doHit(Math.max(18, Math.min(98, 62+(Math.random()*36-18) + (Math.random()<0.18?22:0)))); }
+  function doHit(p){
+    var prob=p/118, flipped=[], remain=[];
+    pile.forEach(function(c){ if(Math.random()<prob) flipped.push(c); else remain.push(c); });
+    if(p>=90 && !flipped.length && remain.length){ flipped.push(remain.pop()); }
+    pile=remain; won[turn]+=flipped.length;
+    var nm=names(), f=document.getElementById('flips');
+    if(flipped.length){
+      f.innerHTML=flipped.map(function(c){ return '<span style="display:inline-block;margin:2px;padding:3px 8px;border-radius:999px;background:#e8f5e9;color:#14532d;border:1px solid #2e9e4f;font-weight:600">'+c[0]+" · "+c[1]+"</span>"; }).join("");
+      setMsg((p>=90?"BAFO MÁXIMO! 🔥 ":p<35?"Pancada fraquinha… 💨 ":"Boa pancada! ")+nm[turn]+" virou "+flipped.length+" cromo"+(flipped.length>1?"s":"")+"!");
+    } else { f.innerHTML=""; setMsg("Não virou nenhum… 😅 O monte ri-se de ti, "+nm[turn]+"."); }
+    render();
+    setTimeout(function(){
+      if(!pile.length){ endGame(); return; }
+      turn=1-turn; busy=false; running=true; last=0; render();
+      if(mode==="cpu" && turn===1){ busy=true; setMsg("Vez do computador… ele está a medir a pancada 🤖"); setTimeout(function(){ busy=false; cpuHit(); }, 1100); }
+    }, 1500);
+  }
+  function endGame(){
+    var nm=names(), msg;
+    if(won[0]===won[1]){ msg="Empate "+won[0]+"–"+won[1]+"! O monte não escolhe vencedores hoje. 🤝"; }
+    else {
+      var w=won[0]>won[1]?0:1;
+      msg="🏆 "+nm[w]+" ganha "+won[w]+"–"+won[1-w]+"! "+((mode==="cpu"&&w===1)?"O computador manda cumprimentos… e os cromos. 🤖😏":"Que rei do bafo! 👑");
+      if(w===0) S.tallyTu=(S.tallyTu||0)+1; else S.tallyOutro=(S.tallyOutro||0)+1;
+      save();
+    }
+    setMsg(msg);
+    document.getElementById('bafo').style.display="none";
+    document.getElementById('bagain').style.display="";
+    render();
+  }
+  document.getElementById('bafo').addEventListener('click', hit);
+  document.getElementById('bagain').addEventListener('click', newGame);
+  document.getElementById('mCpu').addEventListener('click', function(){ mode="cpu"; save(); newGame(); });
+  document.getElementById('m2p').addEventListener('click', function(){ mode="2p"; save(); newGame(); });
+  newGame(); requestAnimationFrame(loop);
+})();
+</script>
+<script>
+/* ================= PENÁLTI v2 ================= */
+(function(){
+  var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+  var W=520,H=430;
+  var GOAL={x0:60,x1:460,y0:70,y1:252};
+  var BALL0={x:260,y:352};
+  var ZC=[{x:125,y:112},{x:260,y:104},{x:395,y:112},{x:125,y:214},{x:260,y:226},{x:395,y:214}];
+  var ZSTYLE=[3,2,3,2,1,2];
+  var S={pen2Tu:0,pen2Cpu:0};
+  try{ var raw=localStorage.getItem("penState"); if(raw) S=JSON.parse(raw); }catch(e){}
+  var goals=[0,0], hist=[[],[]], style=[0,0], kicks=[0,0];
+  var phase=0, over=false, sudden=false, busy=false;
+  var ball={x:BALL0.x,y:BALL0.y,r:17,show:true};
+  var keeper={x:260,y:228,rot:0};
+  var downPos=null, cpuTimer=null, lastPlayerZone=-1, playerZoneCount=[0,0,0,0,0,0];
+  var cpuTarget=null, playerDive=null;
+  function zoneOf(p){ var best=-1,bd=1e18; ZC.forEach(function(z,i){ var d=(z.x-p.x)*(z.x-p.x)+(z.y-p.y)*(z.y-p.y); if(d<bd){bd=d;best=i;} }); return best; }
+  function draw(){
+    var g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#8ec9e8'); g.addColorStop(0.45,'#a8d4ee'); g.addColorStop(0.46,'#3f9e4d'); g.addColorStop(1,'#2e7d3a');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(255,255,255,.06)';
+    for(var i=0;i<4;i++){ ctx.fillRect(0,270+i*40,W,20); }
+    ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.lineWidth=1;
+    for(var nx=GOAL.x0;nx<=GOAL.x1;nx+=20){ ctx.beginPath(); ctx.moveTo(nx,GOAL.y0); ctx.lineTo(nx+(nx-260)*0.06,GOAL.y1); ctx.stroke(); }
+    for(var ny=GOAL.y0;ny<=GOAL.y1;ny+=18){ ctx.beginPath(); ctx.moveTo(GOAL.x0,ny); ctx.lineTo(GOAL.x1,ny); ctx.stroke(); }
+    ctx.fillStyle='rgba(20,60,30,.18)'; ctx.fillRect(GOAL.x0,GOAL.y0,GOAL.x1-GOAL.x0,GOAL.y1-GOAL.y0);
+    ctx.strokeStyle='#fff'; ctx.lineWidth=7; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(GOAL.x0,GOAL.y1); ctx.lineTo(GOAL.x0,GOAL.y0); ctx.lineTo(GOAL.x1,GOAL.y0); ctx.lineTo(GOAL.x1,GOAL.y1); ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(260,352,120,20,0,0,Math.PI*2); ctx.stroke();
+    ctx.save(); ctx.translate(keeper.x,keeper.y); ctx.rotate(keeper.rot);
+    ctx.font='46px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('🧍‍♂️',0,0); ctx.restore();
+    if(ball.show){
+      ctx.save(); ctx.translate(ball.x,ball.y);
+      ctx.font=Math.round(ball.r*2.1)+'px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('⚽',0,0); ctx.restore();
+    }
+  }
+  function render(){
+    document.getElementById('sc1').textContent=goals[0];
+    document.getElementById('sc2').textContent=goals[1];
+    document.getElementById('dots1').textContent=hist[0].join(' ');
+    document.getElementById('dots2').textContent=hist[1].join(' ');
+    document.getElementById('sty1').textContent='estilo: '+style[0]+' pts';
+    document.getElementById('sty2').textContent='estilo: '+style[1]+' pts';
+    document.getElementById('ptally').textContent='Desempates ganhos — Tu: '+(S.pen2Tu||0)+' · Computador: '+(S.pen2Cpu||0);
+    document.getElementById('pturn').textContent= over ? 'Fim do desempate' : (phase===0 ? '🎯 A tua vez: desliza sobre a bola para rematar!' : '🧤 O computador vai rematar — desliza para te atirares!');
+    draw();
+  }
+  window.__penRender=render;
+  function setMsg(t){ document.getElementById('pmsg').textContent=t; }
+  function ease(t){ return 1-Math.pow(1-t,2); }
+  function fly(ballTo, kTo, kRot, dur, done){
+    var b0={x:ball.x,y:ball.y,r:ball.r}, k0={x:keeper.x,y:keeper.y,rot:keeper.rot}, t0=null;
+    function step(ts){
+      if(!t0) t0=ts;
+      var t=Math.min(1,(ts-t0)/dur), e=ease(t);
+      ball.x=b0.x+(ballTo.x-b0.x)*e; ball.y=b0.y+(ballTo.y-b0.y)*e; ball.r=b0.r+(8-b0.r)*e;
+      keeper.x=k0.x+(kTo.x-k0.x)*e; keeper.y=k0.y+(kTo.y-k0.y)*e; keeper.rot=k0.rot+(kRot-k0.rot)*e;
+      draw();
+      if(t<1) requestAnimationFrame(step); else done();
+    }
+    requestAnimationFrame(step);
+  }
+  function resetPositions(cb){ setTimeout(function(){ ball={x:BALL0.x,y:BALL0.y,r:17,show:true}; keeper={x:260,y:228,rot:0}; draw(); if(cb)cb(); }, 650); }
+  function keeperAI(){
+    var w=[0.17,0.15,0.17,0.19,0.13,0.19];
+    if(lastPlayerZone>=0) w[lastPlayerZone]+=0.06+0.05*playerZoneCount[lastPlayerZone];
+    var r=Math.random(),a=0;
+    for(var i=0;i<6;i++){ a+=w[i]; if(r<=a) return ZC[i]; }
+    return ZC[4];
+  }
+  function playerShoot(target, power){
+    busy=true;
+    var kt=keeperAI();
+    var krot=Math.max(-1.15,Math.min(1.15,(kt.x-260)/170));
+    var dur=Math.max(240, Math.min(560, 620-power*0.9));
+    fly(target, kt, krot, dur, function(){ resolveShot(0, target, kt); });
+  }
+  function resolveShot(who, target, kEnd){
+    var inX=target.x>GOAL.x0+4 && target.x<GOAL.x1-4, inY=target.y>GOAL.y0+4 && target.y<GOAL.y1-2;
+    var onTarget=inX&&inY;
+    var nearPost=onTarget && (target.x<GOAL.x0+16||target.x>GOAL.x1-16) && Math.random()<0.35;
+    kicks[who]++;
+    var z=zoneOf(target);
+    if(who===0){ lastPlayerZone=z; playerZoneCount[z]++; }
+    var dist=Math.hypot(target.x-kEnd.x, target.y-kEnd.y);
+    if(!onTarget || nearPost){
+      hist[who].push('🟥');
+      setMsg(who===0 ? (nearPost?'AO POSTE! 💥 Que azar — remate perfeito no sítio errado…':'Para fora! 💨 Força a mais, bola na bancada.') : 'O computador falhou o remate! 💥');
+    } else if(dist<74){
+      hist[who].push('🧤');
+      setMsg(who===0 ? 'DEFENDEU! 🧤 O redes voou para o sítio certo.' : 'DEFENDeste! 🧤 Que voo — agarraste o remate!');
+    } else {
+      goals[who]++; style[who]+=ZSTYLE[z]; hist[who].push('⚽');
+      setMsg((who===0?'GOOOLO! ⚽ ':'Golo do computador ⚽ ')+' +'+ZSTYLE[z]+' pts de estilo.');
+    }
+    render();
+    if(checkEnd()) return;
+    phase=1-phase;
+    resetPositions(function(){
+      busy=false; render();
+      if(phase===1 && !over) startCpuShot();
+    });
+  }
+  function startCpuShot(){
+    setMsg('O computador prepara o remate… desliza no relvado para te atirares! 🧤');
+    var w=[0.20,0.12,0.20,0.18,0.10,0.20], r=Math.random(), a=0, zi=0;
+    for(var i=0;i<6;i++){ a+=w[i]; if(r<=a){ zi=i; break; } }
+    cpuTarget={x:ZC[zi].x+(Math.random()*36-18), y:ZC[zi].y+(Math.random()*26-13)};
+    if(Math.random()<0.10){ cpuTarget={x:Math.random()<0.5?GOAL.x0-34:GOAL.x1+34, y:120+Math.random()*80}; }
+    playerDive=null;
+    cpuTimer=setTimeout(function(){
+      busy=true;
+      var endDive=playerDive||{x:260,y:228};
+      var krot=Math.max(-1.15,Math.min(1.15,(endDive.x-260)/170));
+      fly(cpuTarget, endDive, krot, 620, function(){ resolveShot(1, cpuTarget, endDive); });
+    }, 950);
+  }
+  function decided(){
+    if(sudden) return -1;
+    var rem=[5-kicks[0],5-kicks[1]];
+    if(goals[0]>goals[1]+rem[1]) return 0;
+    if(goals[1]>goals[0]+rem[0]) return 1;
+    return -1;
+  }
+  function checkEnd(){
+    var d=decided();
+    if(d>=0){ end(d); return true; }
+    if(kicks[0]>=5 && kicks[1]>=5){
+      if(goals[0]!==goals[1]){ end(goals[0]>goals[1]?0:1); return true; }
+      if(!sudden){ sudden=true; setMsg('⚡ MORTE SÚBITA! Quem marcar e o outro falhar, ganha.'); return false; }
+      if(kicks[0]===kicks[1]){ end(goals[0]>goals[1]?0:1); return true; }
+    }
+    if(sudden && kicks[0]===kicks[1] && goals[0]!==goals[1]){ end(goals[0]>goals[1]?0:1); return true; }
+    return false;
+  }
+  function end(w){
+    over=true; busy=false;
+    if(cpuTimer) clearTimeout(cpuTimer);
+    if(w===0){ S.pen2Tu=(S.pen2Tu||0)+1; setMsg('🏆 GANHASTE '+goals[0]+'–'+goals[1]+'! Rei dos penáltis 👑 (estilo '+style[0]+'–'+style[1]+')'); }
+    else { S.pen2Cpu=(S.pen2Cpu||0)+1; setMsg('🤖 O computador ganhou '+goals[1]+'–'+goals[0]+'. A desforra é já a seguir… (estilo '+style[0]+'–'+style[1]+')'); }
+    try{ localStorage.setItem("penState", JSON.stringify(S)); }catch(e){}
+    document.getElementById('pagain').style.display='';
+    ball.show=false; render();
+  }
+  function pos(e){
+    var r=cv.getBoundingClientRect();
+    return {x:(e.clientX-r.left)*520/r.width, y:(e.clientY-r.top)*430/r.height, t:performance.now()};
+  }
+  cv.addEventListener('pointerdown', function(e){ if(busy||over) return; downPos=pos(e); });
+  cv.addEventListener('pointerup', function(e){
+    if(!downPos || over) return;
+    var u=pos(e), dx=u.x-downPos.x, dy=u.y-downPos.y, dt=Math.max(30,u.t-downPos.t);
+    downPos=null;
+    var len=Math.hypot(dx,dy);
+    if(phase===0 && !busy){
+      if(len<26 || dy>-12){ setMsg('Desliza com mais convicção — para cima e para onde queres mandar a bola! 😄'); return; }
+      var power=Math.min(100, len/dt*160);
+      var target={x:BALL0.x+dx*1.55, y:352+dy*1.35};
+      playerShoot(target, power);
+    } else if(phase===1){
+      playerDive={x:Math.max(70,Math.min(450, 260+dx*1.35)), y:Math.max(96,Math.min(246, 228+dy*0.55))};
+      keeper.x=playerDive.x; keeper.y=playerDive.y;
+      keeper.rot=Math.max(-1.15,Math.min(1.15,(playerDive.x-260)/170));
+      draw();
+    }
+  });
+  document.getElementById('pagain').addEventListener('click', function(){
+    goals=[0,0]; hist=[[],[]]; style=[0,0]; kicks=[0,0]; phase=0; over=false; sudden=false; busy=false;
+    lastPlayerZone=-1; playerZoneCount=[0,0,0,0,0,0];
+    ball={x:BALL0.x,y:BALL0.y,r:17,show:true}; keeper={x:260,y:228,rot:0};
+    document.getElementById('pagain').style.display='none';
+    setMsg('Novo desempate! Desliza sobre a bola para rematar. 🦁');
+    render();
+  });
+  setMsg('Bem-vindo! Desliza o dedo (ou o rato) sobre a bola, na direção do canto que queres. 🦁');
+  render();
+})();
+</script>
+</body>
+</html>
