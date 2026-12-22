@@ -63,16 +63,10 @@
       <div style="flex:0 0 84px"><div class="nm">Monte</div><div class="big" id="pileN">12</div><div class="sm">por virar</div></div>
       <div><div class="nm" id="n2">Computador</div><div class="big"><span id="w2">0</span> <span class="sm">cromos</span></div><div class="sm" id="t2">partidas: 0</div></div>
     </div>
-    <div id="pile" style="position:relative;height:104px;margin:0 auto 8px;width:150px"></div>
-    <div id="flips" style="min-height:26px;text-align:center;font-size:12.5px;margin-bottom:6px"></div>
+    <canvas id="bcv" width="520" height="600" style="width:100%;height:auto;display:block;border-radius:14px;border:1px solid #14532d;touch-action:none"></canvas>
     <p class="msg" id="bmsg"></p>
-    <div style="font-size:11px;color:#5b6b5b;display:flex;justify-content:space-between"><span>fraco</span><span>bom</span><span style="font-weight:700">BAFO MÁXIMO 🔥</span></div>
-    <div style="height:16px;border-radius:8px;background:linear-gradient(90deg,#b8c4b8 0%,#7fb069 55%,#2e9e4f 80%,#e0a100 100%);position:relative;overflow:hidden;margin-bottom:12px">
-      <div id="pmark" style="position:absolute;top:0;bottom:0;width:5px;background:#111;left:0%"></div>
-    </div>
-    <button class="btn" id="bafo">🖐️ BAFO!</button>
-    <button class="btn sec" id="bagain" style="display:none;margin-top:8px">🔁 Jogar outra vez</button>
-    <p class="hint">A força oscila sozinha — o truque é bater no momento certo. Zona dourada = pancada de campeão. 😄</p>
+    <button class="btn sec" id="bagain" style="display:none">🔁 Jogar outra vez</button>
+    <p class="hint">👆 <strong>Segura</strong> no relvado para carregar a força (a mão acompanha o teu dedo), <strong>larga</strong> para bater o BAFO. Força na zona dourada + pancada no centro = cartas a voar! 🃏💨</p>
   </div>
 </section>
 
@@ -100,23 +94,44 @@ document.getElementById('tabBafo').addEventListener('click',function(){ this.cla
 document.getElementById('tabPen').addEventListener('click',function(){ this.className="on"; document.getElementById('tabBafo').className=""; document.getElementById('secPen').style.display=""; document.getElementById('secBafo').style.display="none"; if(window.__penRender) window.__penRender(); });
 </script>
 <script>
-/* ================= BAFO ================= */
+/* ================= BAFO v3 — canvas, cartas grandes, física ================= */
 (function(){
   var CARDS=[[51,"Bernardo Moreira"],[52,"Bernardo Santos"],[53,"Diego Silva"],[54,"Dinis Almeida"],[55,"Francisco Almeida"],[56,"Gabriel Maia"],[57,"Lourenço Almeida"],[58,"Lourenço Antunes"],[59,"Telmo Cravid"],[60,"Vasco Barata"],[61,"Vicente Silva"],[62,"António Barata"],[63,"Duarte Lopes"],[64,"Pedro Maia"]];
+  var cv=document.getElementById('bcv'), ctx=cv.getContext('2d');
+  var W=520,H=600, CX=260, CY=330, CW=88, CH=124;
+  var crest=new Image(); crest.src='emblema-scf.jpg'; crest.onload=function(){ draw(); };
   var S={tallyTu:0,tallyOutro:0,mode:"cpu"};
   try{ var raw=localStorage.getItem("bafoState"); if(raw) S=JSON.parse(raw); }catch(e){}
   var mode=S.mode||"cpu";
-  var pile=[], won=[0,0], turn=0, power=0, dir=1, running=true, busy=false, last=0;
-  function save(){ S.mode=mode; try{ localStorage.setItem("bafoState", JSON.stringify(S)); }catch(e){} }
+  var cards=[], won=[0,0], turn=0, phase='aim', busy=false, over=false;
+  var aimX=CX, charge=-1, chargeDir=1, shake=0, parts=[], lastTs=0;
+  var slam={y:-90, vy:0, state:'hover', t:0};
+  var AC=null;
+  function audio(){ try{ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); }catch(e){} }
+  function thump(p){ if(!AC) return; try{
+    var o=AC.createOscillator(), g=AC.createGain(); o.type='sine';
+    o.frequency.setValueAtTime(120, AC.currentTime); o.frequency.exponentialRampToValueAtTime(38, AC.currentTime+0.16);
+    g.gain.setValueAtTime(0.5*p/100+0.1, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime+0.22);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+0.24);
+  }catch(e){} }
+  function flipSound(){ if(!AC) return; try{
+    var o=AC.createOscillator(), g=AC.createGain(); o.type='triangle';
+    o.frequency.setValueAtTime(660+Math.random()*220, AC.currentTime);
+    g.gain.setValueAtTime(0.06, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime+0.07);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+0.08);
+  }catch(e){} }
   function names(){ return mode==="cpu" ? ["Tu","Computador"] : ["Jogador 1","Jogador 2"]; }
   function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+  function save(){ S.mode=mode; try{ localStorage.setItem("bafoState", JSON.stringify(S)); }catch(e){} }
+  function setMsg(t){ document.getElementById('bmsg').textContent=t; }
   function newGame(){
-    pile=shuffle(CARDS.slice()).slice(0,12); won=[0,0]; turn=0; busy=false;
+    var pick=shuffle(CARDS.slice()).slice(0,12);
+    cards=pick.map(function(c,i){ return {n:c[0], nm:c[1], x:CX+(i%3-1)*3, y:CY-i*3.2, rot:(Math.random()*6-3)*Math.PI/180, phase:Math.PI, state:'stack', depth:i, vx:0, vy:0, vr:0, ph:0, target:0, t:0, dur:0, lx:0, ly:0, lr:0, faceUp:false}; });
+    won=[0,0]; turn=0; phase='aim'; busy=false; over=false; charge=-1; parts=[];
+    slam={y:CY-190, vy:0, state:'hover', t:0};
     document.getElementById('bagain').style.display="none";
-    document.getElementById('bafo').style.display="";
-    document.getElementById('flips').innerHTML="";
-    setMsg("Monte com 12 cromos dos Petizes. "+names()[0]+", começas tu — bate com força! 🦁");
-    render();
+    setMsg("Monte de 12 cromos no tapete. "+names()[0]+", segura e larga para bater o BAFO! 🦁");
+    render(); draw();
   }
   function render(){
     var nm=names();
@@ -126,97 +141,208 @@ document.getElementById('tabPen').addEventListener('click',function(){ this.clas
     document.getElementById('w2').textContent=won[1];
     document.getElementById('t1').textContent="partidas: "+(S.tallyTu||0);
     document.getElementById('t2').textContent="partidas: "+(S.tallyOutro||0);
-    document.getElementById('pileN').textContent=pile.length;
-    var p=document.getElementById('pile'); p.innerHTML="";
-    for(var i=0;i<Math.min(pile.length,5);i++){
-      var d=document.createElement('div');
-      d.style.cssText="position:absolute;left:"+(14+i*5)+"px;top:"+(16-i*4)+"px;width:118px;height:76px;border-radius:9px;background:#fff;border:2px solid #14532d;box-shadow:0 2px 6px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;overflow:hidden";
-      d.innerHTML='<img src="emblema-scf.jpg" alt="SCF" style="width:60px;height:60px;object-fit:contain">'; p.appendChild(d);
-    }
-    if(!pile.length) p.innerHTML='<div style="text-align:center;color:#5b6b5b;padding-top:36px">monte vazio…</div>';
+    document.getElementById('pileN').textContent=cards.filter(function(c){return c.state==='stack'||c.state==='fly'||c.state==='land';}).length;
     document.getElementById('mCpu').className="modebtn"+(mode==="cpu"?" on":"");
     document.getElementById('m2p').className="modebtn"+(mode==="2p"?" on":"");
-    var b=document.getElementById('bafo');
-    b.textContent=(mode==="cpu" && turn===1) ? "🤖 O computador está a apontar…" : "🖐️ BAFO! — vez de "+nm[turn];
-    b.style.opacity=(mode==="cpu" && turn===1) ? .55 : 1;
   }
-  function setMsg(t){ document.getElementById('bmsg').textContent=t; }
-  function loop(ts){
-    if(running){
-      if(last){ var dt=(ts-last)/16.7; power+=dir*dt*2.6; if(power>=100){power=100;dir=-1;} if(power<=0){power=0;dir=1;} }
-      document.getElementById('pmark').style.left="calc("+power.toFixed(1)+"% - 2px)";
+  function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+  function drawCard(c){
+    ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.rot);
+    var sq=Math.cos(c.ph);
+    var showFront = (c.state==='stack') ? false : (sq>=0);
+    if(c.state==='collect'||c.state==='gone') showFront=true;
+    ctx.scale(Math.max(0.08, Math.abs(sq)), 1);
+    ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=10; ctx.shadowOffsetY=4;
+    rr(-CW/2,-CH/2,CW,CH,10);
+    if(showFront){
+      var g=ctx.createLinearGradient(0,-CH/2,0,CH/2); g.addColorStop(0,'#f4fbf2'); g.addColorStop(1,'#cdeeda');
+      ctx.fillStyle=g; ctx.fill(); ctx.shadowColor='transparent';
+      ctx.lineWidth=3; ctx.strokeStyle='#1d7a3a'; ctx.stroke();
+      ctx.fillStyle='#14532d'; ctx.textAlign='center';
+      ctx.font='800 34px system-ui'; ctx.fillText(c.n, 0, -18);
+      ctx.font='700 12.5px system-ui';
+      var parts2=c.nm.split(' ');
+      ctx.fillText(parts2[0], 0, 8);
+      if(parts2.length>1) ctx.fillText(parts2.slice(1).join(' '), 0, 24);
+      ctx.font='15px serif'; ctx.fillText('🦁', 0, 48);
+    } else {
+      ctx.fillStyle='#ffffff'; ctx.fill(); ctx.shadowColor='transparent';
+      ctx.lineWidth=3; ctx.strokeStyle='#14532d'; ctx.stroke();
+      if(crest.complete && crest.naturalWidth){ ctx.drawImage(crest, -30, -30, 60, 60); }
+      else { ctx.fillStyle='#14532d'; ctx.font='800 20px system-ui'; ctx.textAlign='center'; ctx.fillText('SCF',0,7); }
     }
-    last=ts; requestAnimationFrame(loop);
+    ctx.restore();
   }
-  function hit(){
-    if(busy || !pile.length) return;
-    if(mode==="cpu" && turn===1) return;
-    busy=true; running=false; doHit(power);
+  function draw(){
+    ctx.save();
+    if(shake>0.3){ ctx.translate((Math.random()*2-1)*shake, (Math.random()*2-1)*shake); }
+    var g=ctx.createRadialGradient(CX,CY,60,CX,CY,430);
+    g.addColorStop(0,'#2f9e4f'); g.addColorStop(0.6,'#227a3c'); g.addColorStop(1,'#14532d');
+    ctx.fillStyle=g; ctx.fillRect(-20,-20,W+40,H+40);
+    ctx.strokeStyle='rgba(255,255,255,.20)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(CX,CY,150,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(CX,CY,6,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fill();
+    if(crest.complete && crest.naturalWidth){ ctx.save(); ctx.globalAlpha=0.10; ctx.drawImage(crest, CX-95, CY-95, 190, 190); ctx.restore(); }
+    // bandejas
+    ctx.fillStyle='rgba(0,0,0,.22)'; rr(10,H-64,150,52,10); ctx.fill(); rr(W-160,H-64,150,52,10); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='700 12px system-ui'; ctx.textAlign='left';
+    ctx.fillText(names()[0], 20, H-42); ctx.textAlign='right'; ctx.fillText(names()[1], W-20, H-42);
+    ctx.font='800 19px system-ui'; ctx.textAlign='left'; ctx.fillText(won[0]+' 🃏', 20, H-20);
+    ctx.textAlign='right'; ctx.fillText(won[1]+' 🃏', W-20, H-20);
+    // cartas por camadas
+    var sorted=cards.slice().sort(function(a,b){ return (a.state==='stack'?a.depth:a.y)-(b.state==='stack'?b.depth:b.y); });
+    sorted.forEach(function(c){ if(c.state!=='gone') drawCard(c); });
+    // partículas
+    parts.forEach(function(p){ ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); });
+    ctx.globalAlpha=1;
+    // mão/slammer
+    if(!over && phase!=='collect'){
+      ctx.save(); ctx.translate(aimX, slam.y);
+      ctx.shadowColor='rgba(0,0,0,.4)'; ctx.shadowBlur=12; ctx.shadowOffsetY=6;
+      ctx.beginPath(); ctx.arc(0,0,34,0,Math.PI*2);
+      var gg=ctx.createRadialGradient(-8,-10,6,0,0,36); gg.addColorStop(0,'#ffe9a8'); gg.addColorStop(1,'#e0a100');
+      ctx.fillStyle=gg; ctx.fill(); ctx.shadowColor='transparent';
+      ctx.lineWidth=3; ctx.strokeStyle='#8a6400'; ctx.stroke();
+      ctx.font='27px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🖐️',0,2);
+      ctx.restore();
+    }
+    // barra de força
+    if(charge>=0){
+      var bw=340, bx=(W-bw)/2, by=26;
+      ctx.fillStyle='rgba(0,0,0,.35)'; rr(bx-4,by-4,bw+8,26,9); ctx.fill();
+      var grd=ctx.createLinearGradient(bx,0,bx+bw,0);
+      grd.addColorStop(0,'#7fb069'); grd.addColorStop(0.62,'#2e9e4f'); grd.addColorStop(0.8,'#e0a100'); grd.addColorStop(1,'#e0a100');
+      ctx.fillStyle=grd; rr(bx,by,bw*Math.min(1,charge/100),18,6); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='800 14px system-ui'; ctx.textAlign='center';
+      ctx.fillText('FORÇA '+Math.round(charge)+'%', CX, by+42);
+    } else if(phase==='aim' && !over){
+      ctx.fillStyle='rgba(255,255,255,.85)'; ctx.font='700 14.5px system-ui'; ctx.textAlign='center';
+      ctx.fillText('Vez de '+names()[turn]+' — segura para carregar, larga para bater!', CX, 40);
+    }
+    ctx.restore();
   }
-  function cpuHit(){ doHit(Math.max(18, Math.min(98, 62+(Math.random()*36-18) + (Math.random()<0.18?22:0)))); }
-  function doHit(p){
-    var prob=p/118, flipped=[], remain=[];
-    pile.forEach(function(c){ if(Math.random()<prob) flipped.push(c); else remain.push(c); });
-    if(p>=90 && !flipped.length && remain.length){ flipped.push(remain.pop()); }
-    pile=remain; won[turn]+=flipped.length;
-    var nm=names(), f=document.getElementById('flips');
-    flyCards(flipped, p);
-    if(flipped.length){
-      f.innerHTML=flipped.map(function(c){ return '<span class="minicard"><span class="n">'+c[0]+'</span><span class="nm">'+c[1]+"</span></span>"; }).join("");
-      setMsg((p>=90?"BAFO MÁXIMO! 🔥 ":p<35?"Pancada fraquinha… 💨 ":"Boa pancada! ")+nm[turn]+" virou "+flipped.length+" cromo"+(flipped.length>1?"s":"")+"!");
-    } else { f.innerHTML=""; setMsg("Não virou nenhum… 😅 O monte ri-se de ti, "+nm[turn]+"."); }
-    render();
-    setTimeout(function(){
-      if(!pile.length){ endGame(); return; }
-      turn=1-turn; busy=false; running=true; last=0; render();
-      if(mode==="cpu" && turn===1){ busy=true; setMsg("Vez do computador… ele está a medir a pancada 🤖"); setTimeout(function(){ busy=false; cpuHit(); }, 1100); }
-    }, 1500);
+  function burst(x,y,power){
+    for(var i=0;i<26;i++){ var a=Math.random()*Math.PI*2, sp=60+Math.random()*power*2.4;
+      parts.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-70,r:2+Math.random()*3.4,life:1,col:Math.random()<0.5?'#ffffff':'#ffe9a8'}); }
   }
-  function flyCards(flipped, power){
-    var pileEl=document.getElementById('pile');
-    pileEl.style.animation='none'; void pileEl.offsetWidth; pileEl.style.animation='shake .45s ease';
-    if(!flipped.length) return;
-    var card=document.querySelector('#secBafo .card');
-    var cr=card.getBoundingClientRect(), pr=pileEl.getBoundingClientRect();
-    var sx=pr.left-cr.left+pr.width/2-37, sy=pr.top-cr.top+6;
-    flipped.slice(0,8).forEach(function(c,i){
-      var el=document.createElement('div'); el.className='flycard';
-      el.style.left=sx+'px'; el.style.top=sy+'px';
-      el.innerHTML='<div class="face back"><img src="emblema-scf.jpg" alt="SCF"></div>';
-      card.appendChild(el);
-      var dx=(Math.random()*260-130), dy=-(90+Math.random()*90+power*0.7), rot=(Math.random()*50-25);
-      var anim=el.animate([
-        {transform:'translate(0,0) rotate(0deg) scale(1)',opacity:1},
-        {transform:'translate('+(dx*0.6)+'px,'+dy+'px) rotate('+(rot*0.7)+'deg) scale(1.06)',opacity:1,offset:0.45},
-        {transform:'translate('+dx+'px,'+(150+Math.random()*60)+'px) rotate('+rot+'deg) scale(.96)',opacity:0.15}
-      ],{duration:950+i*110, easing:'cubic-bezier(.2,.7,.3,1)', delay:i*90, fill:'forwards'});
-      anim.onfinish=function(){
-        el.querySelector('.face').className='face front';
-        el.querySelector('.face').innerHTML='<span class="n">'+c[0]+'</span><span class="nm">'+c[1]+'</span>';
-        el.animate([{opacity:0.15},{opacity:1}],{duration:180,fill:'forwards'});
-        setTimeout(function(){ el.remove(); }, 1250);
-      };
+  function doSlam(power, ax){
+    phase='slam'; busy=true; charge=-1;
+    slam.state='drop'; slam.vy=0; aimX=ax;
+    setTimeout(function(){ impact(power, ax); }, 130);
+  }
+  function impact(power, ax){
+    shake=Math.min(16, 4+power*0.13); thump(power); burst(ax, CY, power);
+    var inStack=cards.filter(function(c){ return c.state==='stack'; });
+    var centerBonus=Math.max(0, 1-Math.abs(ax-CX)/190);
+    inStack.forEach(function(c, idx){
+      var depthFrac=c.depth/11;
+      var p=(0.10+0.72*(power/100))*(1.08-depthFrac*0.55)*(0.55+0.45*centerBonus);
+      if(power>=88 && idx>=inStack.length-3) p+=0.15;
+      c.faceUp=Math.random()<p;
+      var ang=Math.random()*Math.PI*2, dist=40+Math.random()*(60+power*1.5);
+      c.lx=CX+Math.cos(ang)*dist*1.25; c.ly=CY+Math.sin(ang)*dist*0.72+18;
+      c.lr=(Math.random()*70-35)*Math.PI/180;
+      c.dur=0.55+Math.random()*0.4; c.t=0;
+      var turns=2+Math.floor(Math.random()*3);
+      var targetPhase=turns*2*Math.PI + (c.faceUp?0:Math.PI);
+      c.ph0=c.ph; c.vph=(targetPhase-c.ph)/c.dur;
+      c.state='fly'; c.x0=c.x; c.y0=c.y; c.r0=c.rot;
+      c.peak=60+Math.random()*80+power*0.9;
     });
+    slam.state='rise';
+    setTimeout(afterFlight, 1150);
+  }
+  function afterFlight(){
+    var flipped=cards.filter(function(c){ return c.state==='fly' && c.faceUp; });
+    var rest=cards.filter(function(c){ return c.state==='fly' && !c.faceUp; });
+    flipped.forEach(function(c){ c.state='collect'; c.t=0; c.dur=0.6; c.x0=c.x; c.y0=c.y; c.r0=c.rot; });
+    rest.forEach(function(c){ c.state='restack'; c.t=0; c.dur=0.55; c.x0=c.x; c.y0=c.y; c.r0=c.rot; });
+    if(flipped.length) flipSound();
+    if(flipped.length>=4) burst(CX, CY-40, 90);
+    setTimeout(function(){
+      won[turn]+=flipped.length;
+      flipped.forEach(function(c){ c.state='gone'; });
+      rest.forEach(function(c, i){ c.state='stack'; c.depth=i; c.x=CX+(i%3-1)*3; c.y=CY-i*3.2; c.rot=(Math.random()*6-3)*Math.PI/180; c.ph=Math.PI; });
+      render();
+      var nm=names();
+      if(flipped.length) setMsg((flipped.length>=5?'BAFO MONSTRO! 🔥🔥 ':flipped.length>=3?'GRANDE BAFO! 🔥 ':'Boa! ')+nm[turn]+' virou '+flipped.length+' cromo'+(flipped.length>1?'s':'')+'!');
+      else setMsg('Não virou nenhum… 😅 o monte troça de ti, '+nm[turn]+'.');
+      var left=cards.filter(function(c){ return c.state==='stack'; }).length;
+      if(!left){ endGame(); return; }
+      turn=1-turn; busy=false; phase='aim'; slam.state='hover'; slam.y=CY-190;
+      render(); draw();
+      if(mode==='cpu' && turn===1 && !over){
+        busy=true; setMsg('Vez do computador… ele está a medir a pancada 🤖');
+        setTimeout(function(){ busy=false; doSlam(58+Math.random()*40, CX+(Math.random()*90-45)); }, 1200);
+      }
+    }, 800);
   }
   function endGame(){
+    over=true; phase='over';
     var nm=names(), msg;
-    if(won[0]===won[1]){ msg="Empate "+won[0]+"–"+won[1]+"! O monte não escolhe vencedores hoje. 🤝"; }
+    if(won[0]===won[1]) msg='Empate '+won[0]+'–'+won[1]+'! O monte não escolhe vencedores hoje. 🤝';
     else {
       var w=won[0]>won[1]?0:1;
-      msg="🏆 "+nm[w]+" ganha "+won[w]+"–"+won[1-w]+"! "+((mode==="cpu"&&w===1)?"O computador manda cumprimentos… e os cromos. 🤖😏":"Que rei do bafo! 👑");
+      msg='🏆 '+nm[w]+' ganha '+won[w]+'–'+won[1-w]+'! '+((mode==='cpu'&&w===1)?'O computador manda cumprimentos… e os cromos. 🤖😏':'Que rei do bafo! 👑');
       if(w===0) S.tallyTu=(S.tallyTu||0)+1; else S.tallyOutro=(S.tallyOutro||0)+1;
       save();
     }
     setMsg(msg);
-    document.getElementById('bafo').style.display="none";
-    document.getElementById('bagain').style.display="";
-    render();
+    document.getElementById('bagain').style.display='';
+    render(); draw();
   }
-  document.getElementById('bafo').addEventListener('click', hit);
+  function step(ts){
+    var dt=Math.min(0.05, lastTs?(ts-lastTs)/1000:0.016); lastTs=ts;
+    if(charge>=0){ charge+=chargeDir*dt*95; if(charge>=100){charge=100;chargeDir=-1;} if(charge<=0){charge=0;chargeDir=1;} }
+    if(slam.state==='hover' && phase==='aim'){ slam.y=CY-190+Math.sin(ts/420)*7; }
+    if(slam.state==='drop'){ slam.y+=dt*1500; if(slam.y>=CY-46){ slam.y=CY-46; slam.state='hit'; } }
+    if(slam.state==='rise'){ slam.y-=dt*620; if(slam.y<=CY-190){ slam.y=CY-190; slam.state='hover'; } }
+    if(shake>0) shake=Math.max(0, shake-dt*26);
+    cards.forEach(function(c){
+      if(c.state==='fly'){
+        c.t+=dt; var k=Math.min(1, c.t/c.dur);
+        c.x=c.x0+(c.lx-c.x0)*k;
+        c.y=c.y0+(c.ly-c.y0)*k - Math.sin(k*Math.PI)*c.peak;
+        c.rot=c.r0+(c.lr-c.r0)*k;
+        c.ph=c.ph0+c.vph*c.t;
+        if(k>=1){ c.state='land'; c.ph=c.faceUp?0:Math.PI; }
+      } else if(c.state==='collect'){
+        c.t+=dt; var k2=Math.min(1, c.t/c.dur);
+        var tx=turn===0?85:W-85, ty=H-38;
+        c.x=c.x0+(tx-c.x0)*k2; c.y=c.y0+(ty-c.y0)*k2 - Math.sin(k2*Math.PI)*46;
+        c.rot=c.r0*(1-k2);
+      } else if(c.state==='restack'){
+        c.t+=dt; var k3=Math.min(1, c.t/c.dur);
+        c.x=c.x0+(CX-c.x0)*k3; c.y=c.y0+(CY-c.y0)*k3 - Math.sin(k3*Math.PI)*22;
+      }
+    });
+    parts.forEach(function(p){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=560*dt; p.life-=dt*1.5; });
+    parts=parts.filter(function(p){ return p.life>0; });
+    draw();
+    requestAnimationFrame(step);
+  }
+  function pos(e){ var r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height}; }
+  cv.addEventListener('pointerdown', function(e){
+    audio();
+    if(busy||over||phase!=='aim') return;
+    if(mode==='cpu' && turn===1) return;
+    var p=pos(e); aimX=Math.max(90, Math.min(W-90, p.x));
+    charge=0; chargeDir=1;
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', function(e){
+    if(charge>=0){ var p=pos(e); aimX=Math.max(90, Math.min(W-90, p.x)); }
+  });
+  cv.addEventListener('pointerup', function(e){
+    if(charge<0) return;
+    var pwr=charge; charge=-1;
+    doSlam(Math.max(12,pwr), aimX);
+  });
+  cv.addEventListener('pointercancel', function(){ charge=-1; });
   document.getElementById('bagain').addEventListener('click', newGame);
   document.getElementById('mCpu').addEventListener('click', function(){ mode="cpu"; save(); newGame(); });
   document.getElementById('m2p').addEventListener('click', function(){ mode="2p"; save(); newGame(); });
-  newGame(); requestAnimationFrame(loop);
+  newGame(); requestAnimationFrame(step);
 })();
 </script>
 <script>
