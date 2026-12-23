@@ -251,8 +251,8 @@ document.getElementById('tabPen').addEventListener('click',function(){ this.clas
     setTimeout(afterFlight, 1150);
   }
   function afterFlight(){
-    var flipped=cards.filter(function(c){ return c.state==='fly' && c.faceUp; });
-    var rest=cards.filter(function(c){ return c.state==='fly' && !c.faceUp; });
+    var flipped=cards.filter(function(c){ return (c.state==='fly'||c.state==='land') && c.faceUp; });
+    var rest=cards.filter(function(c){ return (c.state==='fly'||c.state==='land') && !c.faceUp; });
     flipped.forEach(function(c){ c.state='collect'; c.t=0; c.dur=0.6; c.x0=c.x; c.y0=c.y; c.r0=c.rot; });
     rest.forEach(function(c){ c.state='restack'; c.t=0; c.dur=0.55; c.x0=c.x; c.y0=c.y; c.r0=c.rot; });
     if(flipped.length) flipSound();
