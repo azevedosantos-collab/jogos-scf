@@ -130,7 +130,7 @@ document.getElementById('tabPen').addEventListener('click',function(){ this.clas
     won=[0,0]; turn=0; phase='aim'; busy=false; over=false; charge=-1; parts=[];
     slam={y:CY-200, vy:0, state:'hover', t:0, s:0.72};
     document.getElementById('bagain').style.display="none";
-    setMsg("Monte de 12 cromos no tapete. "+names()[0]+", segura e larga para bater o BAFO! 🦁");
+    setMsg(mode==='cpu' ? "Monte de 12 cromos no tapete. Segura e larga para bateres o BAFO! 🦁" : "Monte de 12 cromos no tapete. Jogador 1 começa: segura e larga para bater o BAFO! 🦁");
     render(); draw();
   }
   function render(){
@@ -215,7 +215,7 @@ document.getElementById('tabPen').addEventListener('click',function(){ this.clas
       ctx.fillText('FORÇA '+Math.round(charge)+'%', CX, by+42);
     } else if(phase==='aim' && !over){
       ctx.fillStyle='rgba(255,255,255,.85)'; ctx.font='700 14.5px system-ui'; ctx.textAlign='center';
-      ctx.fillText('Vez de '+names()[turn]+' — segura para carregar, larga para bater!', CX, 40);
+      ctx.fillText((mode==='cpu'&&turn===0) ? 'É a tua vez — segura para carregar, larga para bater!' : 'Vez do '+names()[turn]+' — segura para carregar, larga para bater!', CX, 40);
     }
     ctx.restore();
   }
@@ -263,8 +263,9 @@ document.getElementById('tabPen').addEventListener('click',function(){ this.clas
       rest.forEach(function(c, i){ c.state='stack'; c.depth=i; c.x=CX+(i%3-1)*3; c.y=CY-i*3.2; c.rot=(Math.random()*6-3)*Math.PI/180; c.ph=Math.PI; });
       render();
       var nm=names();
-      if(flipped.length) setMsg((flipped.length>=5?'BAFO MONSTRO! 🔥🔥 ':flipped.length>=3?'GRANDE BAFO! 🔥 ':'Boa! ')+nm[turn]+' virou '+flipped.length+' cromo'+(flipped.length>1?'s':'')+'!');
-      else setMsg('Não virou nenhum… 😅 o monte troça de ti, '+nm[turn]+'.');
+      var eu = (mode==='cpu'&&turn===0);
+      if(flipped.length) setMsg((flipped.length>=5?'BAFO MONSTRO! 🔥🔥 ':flipped.length>=3?'GRANDE BAFO! 🔥 ':'Boa! ')+(eu?'Viraste':nm[turn]+' virou')+' '+flipped.length+' cromo'+(flipped.length>1?'s':'')+'!');
+      else setMsg(eu?'Não viraste nenhum… 😅 o monte troça de ti.':nm[turn]+' não virou nenhum… 😅');
       var left=cards.filter(function(c){ return c.state==='stack'; }).length;
       if(!left){ endGame(); return; }
       turn=1-turn; busy=false; phase='aim'; slam.state='hover'; slam.y=CY-200; slam.s=0.72;
@@ -281,7 +282,7 @@ document.getElementById('tabPen').addEventListener('click',function(){ this.clas
     if(won[0]===won[1]) msg='Empate '+won[0]+'–'+won[1]+'! O monte não escolhe vencedores hoje. 🤝';
     else {
       var w=won[0]>won[1]?0:1;
-      msg='🏆 '+nm[w]+' ganha '+won[w]+'–'+won[1-w]+'! '+((mode==='cpu'&&w===1)?'O computador manda cumprimentos… e os cromos. 🤖😏':'Que rei do bafo! 👑');
+      msg=(mode==='cpu'&&w===0)?'🏆 Ganhaste '+won[0]+'–'+won[1]+'! Que rei do bafo! 👑':'🏆 '+nm[w]+' ganha '+won[w]+'–'+won[1-w]+'! '+((mode==='cpu'&&w===1)?'O computador manda cumprimentos… e os cromos. 🤖😏':'Que rei do bafo! 👑');
       if(w===0) S.tallyTu=(S.tallyTu||0)+1; else S.tallyOutro=(S.tallyOutro||0)+1;
       save();
     }
